@@ -1,17 +1,16 @@
 import { expect } from '@playwright/test';
 import { BasePage } from './BasePage';
-import { submitAndCapture } from '../utils/api';
 import type { Table } from '../utils/csv';
 import { parseAmount } from '../utils/ui';
 
 export const STATEMENT_COLUMNS = [
   'Transaction ID',
-  'From Account',
-  'To Account',
-  'Description',
+  'Sender Account',
+  'Receiver Account',
+  'Type',
   'Debit',
   'Credit',
-  'Running Balance',
+  'Balance',
   'Date',
 ];
 
@@ -35,20 +34,17 @@ export class StatementPage extends BasePage {
   }
 
   async goto(): Promise<void> {
-    await submitAndCapture(
-      this.page,
-      /\/transaction\/statement\//,
-      () => this.page.goto('/agent/self-statement'),
-      { methods: ['GET'] },
-    );
+    await this.page.goto('/agent/self-statement');
+    await expect(this.page.getByText(/transaction history/i).first()).toBeVisible();
     await expect(this.headerCells.first()).toBeVisible();
+    await this.page.waitForLoadState('networkidle');
   }
 
   /** All data rows, following a "Next" button if the table is paged. */
   async readTable(): Promise<Table> {
     const headers = (await this.headerCells.allTextContents()).map((h) => h.trim());
     const rows: string[][] = [];
-    const next = this.page.getByRole('button', { name: /^\s*next/i });
+    const next = this.page.getByRole('button', { name: /next/i });
 
     for (;;) {
       // Read every cell in one round trip: the SYSTEM statement can be very long.
@@ -68,19 +64,19 @@ export class StatementPage extends BasePage {
   async entries(): Promise<StatementRow[]> {
     await expect.poll(async () => (await this.readTable()).rows.length).toBeGreaterThan(0);
     const { headers, rows } = await this.readTable();
-    const index = (name: string) => {
-      const i = headers.findIndex((h) => h.toLowerCase().includes(name.toLowerCase()));
-      if (i < 0) throw new Error(`Column "${name}" not found in: ${headers.join(', ')}`);
+    const index = (...names: string[]) => {
+      const i = headers.findIndex((h) => names.some((n) => h.toLowerCase().includes(n.toLowerCase())));
+      if (i < 0) throw new Error(`Column "${names.join(' / ')}" not found in: ${headers.join(', ')}`);
       return i;
     };
     return rows.map((r) => ({
       trnxId: r[index('Transaction ID')],
-      from: r[index('From')],
-      to: r[index('To Account')],
-      description: r[index('Description')],
+      from: r[index('Sender', 'From')],
+      to: r[index('Receiver', 'To Account')],
+      description: r[index('Type', 'Description')],
       debit: parseAmount(r[index('Debit')]),
       credit: parseAmount(r[index('Credit')]),
-      balance: parseAmount(r[index('Running Balance')]),
+      balance: parseAmount(r[index('Balance')]),
     }));
   }
 
@@ -88,8 +84,6 @@ export class StatementPage extends BasePage {
     const dates = this.page.locator('input[type="date"]');
     await dates.first().fill(from);
     await dates.last().fill(to);
-    const apply = this.page.getByRole('button', { name: /search|filter|apply|show/i }).first();
-    if (await apply.isVisible()) await apply.click();
     await this.page.waitForLoadState('networkidle');
   }
 }

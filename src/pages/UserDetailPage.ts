@@ -1,32 +1,34 @@
+import { expect } from '@playwright/test';
 import { BasePage } from './BasePage';
 import { submitAndCapture, type ApiResult } from '../utils/api';
-import { selectByText } from '../utils/ui';
+import { chooseFromMui } from '../utils/ui';
 
 export type UserStatus = 'pending' | 'active' | 'suspended';
 
 export class UserDetailPage extends BasePage {
-  /** Only the status dropdown offers "Suspended". */
+  /** The page has two dropdowns: Role first, Account Status second. */
   get statusSelect() {
-    return this.page
-      .locator('select')
-      .filter({ has: this.page.locator('option', { hasText: /suspended/i }) })
-      .first();
+    return this.page.getByRole('main').getByRole('combobox').nth(1);
+  }
+
+  get userId() {
+    return this.page.getByRole('textbox', { name: 'User ID' });
   }
 
   async startEdit(): Promise<void> {
-    await this.page.getByRole('button', { name: /^\W*edit/i }).first().click();
+    await this.page.getByRole('button', { name: /^edit user$/i }).click();
+    await expect(this.statusSelect).toBeEnabled();
   }
 
   async choose(status: UserStatus): Promise<void> {
-    await selectByText(this.statusSelect, new RegExp(status, 'i'));
+    await chooseFromMui(this.page, this.statusSelect, new RegExp(`^\\s*${status}\\s*$`, 'i'));
   }
 
-  /** Reads the saved status from the edit form, then reloads to leave without saving. */
+  /** Reads the saved status once the user data has loaded. */
   async readStatus(): Promise<string> {
-    await this.startEdit();
-    const label = await this.statusSelect.locator('option:checked').innerText();
-    await this.page.reload();
-    return label.trim().toLowerCase();
+    await expect(this.userId).toHaveValue(/\d+/);
+    await expect(this.statusSelect).toHaveText(/\S/);
+    return (await this.statusSelect.innerText()).trim().toLowerCase();
   }
 
   async saveStatus(status: UserStatus): Promise<ApiResult | null> {
@@ -34,9 +36,9 @@ export class UserDetailPage extends BasePage {
     await this.choose(status);
     return submitAndCapture(
       this.page,
-      /\/user\/update\//,
-      () => this.page.getByRole('button', { name: /save|update/i }).first().click(),
-      { methods: ['PATCH', 'PUT'] },
+      /\/users?\//,
+      () => this.page.getByRole('button', { name: /^save changes$/i }).click(),
+      { methods: ['PATCH', 'PUT', 'POST'] },
     );
   }
 }

@@ -1,6 +1,5 @@
 import { BasePage } from './BasePage';
 import { submitAndCapture, type ApiResult } from '../utils/api';
-import { buttonOrLink } from '../utils/ui';
 
 export class LoginPage extends BasePage {
   get identifier() {
@@ -22,7 +21,8 @@ export class LoginPage extends BasePage {
   }
 
   get forgotPasswordLink() {
-    return buttonOrLink(this.page, /forgot/i);
+    // "Forgot password?" is plain text on this portal, not a link or a button.
+    return this.page.getByText(/forgot password/i).first();
   }
 
   async goto(): Promise<void> {

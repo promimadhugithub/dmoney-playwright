@@ -1,18 +1,14 @@
 import { BasePage } from './BasePage';
 import { submitAndCapture, type ApiResult } from '../utils/api';
-import { field } from '../utils/ui';
 
 /** Used by both the SYSTEM account and the Agent to send money. */
 export class CashInPage extends BasePage {
-  /** The first field the user can type in is the receiving account. */
   get account() {
-    return this.page
-      .locator('input:not([type="hidden"]):not([readonly]):not([disabled])')
-      .first();
+    return this.page.getByRole('textbox', { name: /phone number/i });
   }
 
   get amount() {
-    return field(this.page, /amount/i);
+    return this.page.getByRole('spinbutton', { name: /amount/i });
   }
 
   async goto(): Promise<void> {
@@ -25,12 +21,8 @@ export class CashInPage extends BasePage {
     await this.amount.fill(String(amount));
     return submitAndCapture(
       this.page,
-      /\/transaction\/deposit/,
-      () =>
-        this.page
-          .getByRole('button', { name: /cash ?in|deposit|send|submit/i })
-          .last()
-          .click(),
+      /\/(transaction|deposit|cash)/i,
+      () => this.page.getByRole('button', { name: /cash ?in/i }).click(),
       { timeout: 10_000 },
     );
   }

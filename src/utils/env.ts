@@ -28,11 +28,7 @@ export const env = {
   get customerPhone() {
     return required('CUSTOMER_PHONE');
   },
-  get gmailApi() {
-    return {
-      clientId: required('GMAIL_CLIENT_ID'),
-      clientSecret: required('GMAIL_CLIENT_SECRET'),
-      refreshToken: required('GMAIL_REFRESH_TOKEN'),
-    };
+  get gmailAppPassword() {
+    return required('GMAIL_APP_PASSWORD').replace(/\s+/g, '');
   },
 };

@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { BasePage } from './BasePage';
-import { buttonOrLink, selectByText } from '../utils/ui';
+import { buttonOrLink, chooseFromMui } from '../utils/ui';
 
 export class AdminUsersPage extends BasePage {
   get rows() {
@@ -21,30 +21,19 @@ export class AdminUsersPage extends BasePage {
     await expect(this.page.locator('table')).toBeVisible();
   }
 
+  /** "Search Type" is a dropdown. Pick "Search by Email", type the address, press SEARCH. */
   async searchByEmail(email: string): Promise<void> {
     await this.goto();
 
-    const searchType = this.page
-      .locator('select')
-      .filter({ has: this.page.locator('option', { hasText: /email/i }) })
-      .first();
-    if (await searchType.count()) await selectByText(searchType, /email/i);
-
-    const input = this.page
-      .getByPlaceholder(/search|email|enter/i)
-      .or(this.page.locator('input[type="search"], input[type="text"], input[type="email"]'))
-      .first();
-    await input.fill(email);
-
-    const button = this.page.getByRole('button', { name: /search|find/i }).first();
-    if (await button.isVisible()) await button.click();
-    else await input.press('Enter');
+    await chooseFromMui(this.page, this.page.getByRole('combobox').first(), /search by email/i);
+    await this.page.getByRole('textbox', { name: /enter email/i }).fill(email);
+    await this.page.getByRole('button', { name: /^search$/i }).click();
     await this.page.waitForLoadState('networkidle');
   }
 
   async openUser(email: string): Promise<void> {
     await this.searchByEmail(email);
-    await buttonOrLink(this.rowFor(email), /view|details/i).click();
-    await this.page.waitForURL(/\/admin\/users\/[^/]+$/);
+    await buttonOrLink(this.rowFor(email), /^view$/i).click();
+    await this.page.waitForURL(/\/admin\/users\/\d+/);
   }
 }

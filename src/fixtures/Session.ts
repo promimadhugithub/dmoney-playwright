@@ -1,9 +1,10 @@
 import { expect, type Page } from '@playwright/test';
 import type { LoginPage } from '../pages/LoginPage';
-import { expectAccepted } from '../utils/api';
+import { expectAccepted, isAccepted } from '../utils/api';
 import { env } from '../utils/env';
-import { extractOtp, readNewMail, seenMail } from '../utils/mail';
+import { extractOtp, readNewestMail, seenMail } from '../utils/mail';
 import { state } from '../utils/state';
+import { showNotice } from '../utils/ui';
 
 export type Role = 'admin' | 'system' | 'agent';
 
@@ -25,9 +26,15 @@ export class Session {
 
   /** Signs out through the UI when possible and leaves the browser on the login page. */
   async signOut(): Promise<void> {
-    if (await this.login.logoutButton.isVisible()) await this.login.logoutButton.click();
+    const signedIn = await this.login.loggedInMarker.isVisible().catch(() => false);
+    if (signedIn) await this.login.logout().catch(() => undefined);
     await this.page.context().clearCookies();
-    if (this.page.url().startsWith('http')) await this.page.evaluate(() => localStorage.clear());
+    if (this.page.url().startsWith('http')) {
+      await this.page.evaluate(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+      });
+    }
     this.current = null;
     await this.login.goto();
   }
@@ -52,11 +59,21 @@ export class Session {
 
   private async completeOtp(email: string, seen: Set<string>): Promise<void> {
     if (env.mailMode === 'gmail') {
-      const code = await readNewMail(email, seen, extractOtp);
-      expectAccepted(await this.login.submitOtp(code));
-      return;
+      // A late OTP email from an earlier login can look "new", so retry with the newest mail.
+      const tried = new Set(seen);
+      for (let attempt = 1; ; attempt++) {
+        const { id, value } = await readNewestMail(email, tried, extractOtp);
+        tried.add(id);
+        const result = await this.login.submitOtp(value);
+        if (isAccepted(result) || attempt === 3) {
+          expectAccepted(result);
+          return;
+        }
+        await this.page.waitForTimeout(4_000);
+      }
     }
     console.log(`\n>>> Type the newest OTP sent to ${email} in the browser and click Verify.\n`);
-    await expect(this.page).not.toHaveURL(/\/login/, { timeout: 150_000 });
+    await showNotice(this.page, 'ACTION NEEDED: open Gmail, find the newest 4-digit OTP, type it in the box below and click Verify OTP.');
+    await expect(this.page).not.toHaveURL(/\/login/, { timeout: 400_000 });
   }
 }

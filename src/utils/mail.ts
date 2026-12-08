@@ -1,49 +1,52 @@
-/** Minimal Gmail API reader for the login OTP and the password reset link. No extra packages. */
+/** Reads the login OTP and the password reset link from the Gmail inbox (IMAP + app password). */
 import { env } from './env';
+import { ImapClient } from './imap';
 
-const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
-
-interface Part {
-  body?: { data?: string };
-  parts?: Part[];
-}
-
-async function accessToken(): Promise<string> {
-  const { clientId, clientSecret, refreshToken } = env.gmailApi;
-  const response = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      refresh_token: refreshToken,
-      grant_type: 'refresh_token',
-    }),
+async function connect(): Promise<ImapClient> {
+  const client = new ImapClient({
+    host: process.env.IMAP_HOST || 'imap.gmail.com',
+    port: Number(process.env.IMAP_PORT || 993),
+    secure: process.env.IMAP_SECURE !== 'false',
+    user: env.gmailAddress,
+    password: env.gmailAppPassword,
   });
-  if (!response.ok) throw new Error(`Gmail token request failed: HTTP ${response.status}`);
-  return ((await response.json()) as { access_token: string }).access_token;
-}
-
-async function get<T>(path: string, token: string): Promise<T> {
-  const response = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new Error(`Gmail request failed: HTTP ${response.status}`);
-  return (await response.json()) as T;
-}
-
-async function listIds(to: string, token: string): Promise<string[]> {
-  const query = encodeURIComponent(`to:${to} newer_than:1d`);
-  const list = await get<{ messages?: { id: string }[] }>(`/messages?q=${query}`, token);
-  return (list.messages ?? []).map((m) => m.id);
-}
-
-function decode(part: Part): string {
-  const own = part.body?.data ? Buffer.from(part.body.data, 'base64url').toString('utf8') : '';
-  return [own, ...(part.parts ?? []).map(decode)].join('\n');
+  await client.open();
+  return client;
 }
 
 /** Call before the action that sends the email, so that older emails are ignored. */
 export async function seenMail(to: string): Promise<Set<string>> {
   if (env.mailMode !== 'gmail') return new Set();
-  return new Set(await listIds(to, await accessToken()));
+  const client = await connect();
+  try {
+    return new Set(await client.search(to));
+  } finally {
+    client.close();
+  }
+}
+
+/** The newest email (not in `seen`) from which `extract` finds a value; returns its id and the value. */
+export async function readNewestMail(
+  to: string,
+  seen: Set<string>,
+  extract: (body: string) => string | null,
+  timeoutMs = 90_000,
+): Promise<{ id: string; value: string }> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const client = await connect();
+    try {
+      const fresh = (await client.search(to)).filter((id) => !seen.has(id)).sort((a, b) => Number(b) - Number(a));
+      for (const id of fresh) {
+        const value = extract(await client.fetchText(id));
+        if (value) return { id, value };
+      }
+    } finally {
+      client.close();
+    }
+    await new Promise((done) => setTimeout(done, 3000));
+  }
+  throw new Error(`No matching email for ${to} within ${timeoutMs / 1000}s`);
 }
 
 export async function readNewMail(
@@ -52,18 +55,7 @@ export async function readNewMail(
   extract: (body: string) => string | null,
   timeoutMs = 90_000,
 ): Promise<string> {
-  const token = await accessToken();
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    for (const id of await listIds(to, token)) {
-      if (seen.has(id)) continue;
-      const message = await get<{ payload: Part }>(`/messages/${id}?format=full`, token);
-      const value = extract(decode(message.payload));
-      if (value) return value;
-    }
-    await new Promise((done) => setTimeout(done, 3000));
-  }
-  throw new Error(`No matching email for ${to} within ${timeoutMs / 1000}s`);
+  return (await readNewestMail(to, seen, extract, timeoutMs)).value;
 }
 
 export function extractOtp(body: string): string | null {

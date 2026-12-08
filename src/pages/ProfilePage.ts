@@ -7,20 +7,11 @@ export class ProfilePage extends BasePage {
     await this.page.goto('/profile');
   }
 
-  /** Reads the number shown with the "Balance" label (plain text or a read-only input). */
+  /** Reads the read-only "Current Balance (BDT)" box. NaN means it has not loaded yet; callers poll. */
   async balance(): Promise<number> {
-    const label = this.page.getByText(/^\s*(current |available )?balance\b/i).first();
-    await expect(label).toBeVisible();
-
-    for (const path of ['.', '..', '../..']) {
-      const box = label.locator(`xpath=${path}`);
-      const input = box.locator('input');
-      const text =
-        (await input.count()) === 1
-          ? await input.inputValue()
-          : (await box.innerText()).replace(/^[\s\S]*?balance/i, '');
-      if (/\d/.test(text)) return parseAmount(text);
-    }
-    return Number.NaN; // not loaded yet; callers poll
+    const box = this.page.getByRole('textbox', { name: /current balance/i });
+    await expect(box).toBeVisible();
+    const text = await box.inputValue();
+    return /\d/.test(text) ? parseAmount(text) : Number.NaN;
   }
 }

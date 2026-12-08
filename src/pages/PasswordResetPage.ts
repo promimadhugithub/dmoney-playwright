@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import { BasePage } from './BasePage';
 import { submitAndCapture, type ApiResult } from '../utils/api';
 
@@ -8,9 +9,14 @@ export class PasswordResetPage extends BasePage {
 
   /** Used on the "forgot password" screen, reached from the login page. */
   async requestLink(email: string): Promise<ApiResult | null> {
-    await this.page.locator('input[type="email"], input[type="text"]').first().fill(email);
+    const box = this.page.getByRole('textbox', { name: /email or phone/i });
+    // The page can re-render right after it opens and wipe the box, so retry until the value stays.
+    await expect(async () => {
+      await box.fill(email);
+      await expect(box).toHaveValue(email, { timeout: 1_500 });
+    }).toPass({ timeout: 20_000, intervals: [500, 1_000, 2_000] });
     return submitAndCapture(this.page, /(forgot|reset)[-_]?password/i, () =>
-      this.page.getByRole('button', { name: /send|reset|submit|continue/i }).first().click(),
+      this.page.getByRole('button', { name: /send reset link/i }).click(),
     );
   }
 

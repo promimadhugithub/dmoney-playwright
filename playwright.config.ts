@@ -11,7 +11,7 @@ export default defineConfig({
   retries: 0,
 
   // Long enough to type an OTP or paste a reset link by hand.
-  timeout: 240_000,
+  timeout: 600_000,
   expect: { timeout: 15_000 },
 
   reporter: [['list'], ['html', { open: 'never' }]],
@@ -19,6 +19,9 @@ export default defineConfig({
   use: {
     // Manual mail mode needs a visible browser.
     headless: env.mailMode === 'manual' ? false : undefined,
+    // Fail in seconds with a clear message instead of waiting for the whole test timeout.
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },

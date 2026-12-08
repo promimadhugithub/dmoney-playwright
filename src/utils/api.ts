@@ -31,9 +31,12 @@ export async function submitAndCapture(
   return { status: response.status(), body: await response.json().catch(() => ({})) };
 }
 
-/** The portal reports some failures (such as insufficient balance) with HTTP 208, so only 200/201 count. */
+/**
+ * The portal reports some failures (such as insufficient balance) with HTTP 208, so only
+ * 200, 201 and 204 (success without a body, used by "send reset link") count.
+ */
 export function isAccepted(result: ApiResult | null): boolean {
-  return result !== null && (result.status === 200 || result.status === 201);
+  return result !== null && [200, 201, 204].includes(result.status);
 }
 
 export function expectAccepted(result: ApiResult | null): asserts result is ApiResult {

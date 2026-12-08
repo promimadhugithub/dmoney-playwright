@@ -14,7 +14,7 @@ End-to-end automation of the Agent journey on <https://dmoneyportal.roadtocareer
 
 ## Test cases
 
-- Google Sheet: **ADD_SHEET_LINK_HERE**
+- Google Sheet: [DMoney Test Cases (Google Sheet)](https://docs.google.com/spreadsheets/d/14PahcaaY-LFIIF1JOiFskvTefdJZyvi6iE_3zn4BEoI/edit?usp=sharing)
 - Source file: [docs/DMoney_Test_Cases.xlsx](docs/DMoney_Test_Cases.xlsx)
 
 | Group | Count | Command |
@@ -41,14 +41,15 @@ In `.env`, set:
 | --- | --- |
 | `GMAIL_ADDRESS` | A Gmail inbox you can open. Each run registers a `+agent...` alias of it. |
 | `CUSTOMER_PHONE` | Phone number of an existing **active** Customer with a balance below 9,500 Tk. |
-| `MAIL_MODE` | `manual` (default) or `gmail`. |
+| `MAIL_MODE` | `gmail` (recommended, fully automatic) or `manual`. |
+| `GMAIL_APP_PASSWORD` | Only for `gmail` mode: a Google App Password for the inbox above. |
 
 ### Login OTP and password reset
 
 Agent login needs an emailed OTP, and the password reset arrives as an emailed link.
 
-- **manual:** when the terminal asks, type the newest OTP in the test browser and click Verify. For the reset, copy the link from the email into the test browser's address bar. The OTP expires after 2 minutes.
-- **gmail:** fully automatic through the Gmail API. Enable the Gmail API in Google Cloud, create an OAuth client, obtain a refresh token with the `gmail.readonly` scope, and fill in the three `GMAIL_*` values.
+- **gmail (recommended):** the test reads the OTP and the reset link from the inbox over IMAP, so the whole journey runs without any manual step. Turn on 2-Step Verification for the Google account, create an App Password at <https://myaccount.google.com/apppasswords>, and put it in `.env` as `GMAIL_APP_PASSWORD`. Set `MAIL_MODE=gmail`.
+- **manual:** when the red banner asks for it, type the newest OTP in the test browser and click Verify. For the reset, copy the link address from the email and save it to the file the banner names (`Get-Clipboard | Set-Content output\reset-link.txt` on Windows, from a second terminal).
 
 ## Run
 
@@ -58,7 +59,7 @@ npm run test:smoke    # smoke group, visible browser
 npm run report        # open the HTML report of the last run
 ```
 
-Each run registers a new Agent. A video of the run is saved in `recordings/`, and the CSV in `output/`.
+Each run registers a new Agent. A video of the run is saved in `recordings/`, and the CSV in `output/`. The password reset test takes the reset link from the inbox, so the portal must be able to send email to the `+agent` alias.
 
 ## Project structure
 
@@ -76,23 +77,16 @@ Each run registers a new Agent. A video of the run is saved in `recordings/`, an
 
 ## Demo video (headed run)
 
-**ADD_VIDEO_LINK_HERE**
-
-<!-- Copy the file from recordings/ to docs/video/ and link it, e.g. [Watch](docs/video/demo.webm).
-     To get an inline player, drag an .mp4 into this README in GitHub's web editor. -->
+Full regression run in headed mode: [Watch the full headed run (Google Drive)](https://drive.google.com/file/d/1rR5Gzi25foIt6LxoD8d5L4oPb9kWChO8/view?usp=sharing)
 
 ## Regression test result
 
-**SCREENSHOT_PENDING**
+All 39 tests (positive and negative) pass.
 
-<!-- After `npm run test:headed`, run `npm run report`, save a screenshot as
-     docs/screenshots/regression.png and replace the line above with:
-     ![Regression result](docs/screenshots/regression.png) -->
+![Regression Test Result](docs/screenshots/regression-result.png)
 
 ## Smoke test result
 
-**SCREENSHOT_PENDING**
+The 19 positive tests (`@smoke`) pass.
 
-<!-- After `npm run test:smoke`, run `npm run report`, save a screenshot as
-     docs/screenshots/smoke.png and replace the line above with:
-     ![Smoke result](docs/screenshots/smoke.png) -->
+![SmokeTest Result](docs/screenshots/smoke-result.png)

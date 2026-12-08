@@ -9,6 +9,8 @@ export interface RunState {
   resetLink?: string;
   systemTrnxId?: string;
   agentTrnxId?: string;
+  /** Title of the first positive test that failed. Later tests are skipped, so no useless OTP prompts. */
+  brokenAt?: string;
 }
 
 const file = resolve(__dirname, '../../.state/run.json');

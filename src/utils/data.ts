@@ -23,7 +23,7 @@ export function newAgent(): Agent {
   const stamp = Date.now().toString();
   const localPart = env.gmailAddress.split('@')[0];
   return {
-    name: `Auto Agent ${stamp.slice(-5)}`,
+    name: `QA Agent ${stamp.slice(-6)}`,
     email: `${localPart}+agent${stamp.slice(-8)}@gmail.com`,
     password: `Pass@${stamp.slice(-4)}`,
     phone: `017${stamp.slice(-8)}`,
